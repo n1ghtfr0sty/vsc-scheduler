@@ -145,6 +145,7 @@ const Auth = {
       navToggle.classList.add('hidden');
       navPanel.innerHTML = '';
     }
+    if (window.MobileNav) MobileNav.render();
   },
 
   toggleMoreMenu(e) {
