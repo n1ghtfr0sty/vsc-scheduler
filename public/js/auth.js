@@ -90,6 +90,7 @@ const Auth = {
       navLinks.innerHTML = '';
       navUser.innerHTML = '';
     }
+    if (window.MobileNav) MobileNav.render();
   },
 
   // Redirects to login if not authenticated, or to /pending if account is pending.
