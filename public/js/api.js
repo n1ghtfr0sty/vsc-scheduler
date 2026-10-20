@@ -124,7 +124,7 @@ const API = {
       });
     },
     async delete(id) {
-      return API.request(`/api/players/${id}`, { method: 'DELETE' });
+      return API.request(`/api/players/${id}`, { method: 'DELETE', keepalive: true });
     },
     async addToTeam(playerId, teamId) {
       return API.request(`/api/players/${playerId}/teams`, {
@@ -160,7 +160,7 @@ const API = {
       });
     },
     async delete(id) {
-      return API.request(`/api/teams/${id}`, { method: 'DELETE' });
+      return API.request(`/api/teams/${id}`, { method: 'DELETE', keepalive: true });
     }
   },
 
@@ -181,7 +181,7 @@ const API = {
       });
     },
     async delete(id) {
-      return API.request(`/api/coaches/${id}`, { method: 'DELETE' });
+      return API.request(`/api/coaches/${id}`, { method: 'DELETE', keepalive: true });
     },
     async assignToTeam(coachId, teamId) {
       return API.request(`/api/coaches/${coachId}/teams`, {
@@ -211,7 +211,7 @@ const API = {
       });
     },
     async delete(id) {
-      return API.request(`/api/opponents/${id}`, { method: 'DELETE' });
+      return API.request(`/api/opponents/${id}`, { method: 'DELETE', keepalive: true });
     }
   },
 
@@ -232,7 +232,7 @@ const API = {
       });
     },
     async delete(id) {
-      return API.request(`/api/seasons/${id}`, { method: 'DELETE' });
+      return API.request(`/api/seasons/${id}`, { method: 'DELETE', keepalive: true });
     }
   },
 
@@ -257,7 +257,7 @@ const API = {
       });
     },
     async delete(id) {
-      return API.request(`/api/events/${id}`, { method: 'DELETE' });
+      return API.request(`/api/events/${id}`, { method: 'DELETE', keepalive: true });
     }
   },
 
@@ -283,7 +283,7 @@ const API = {
       });
     },
     async delete(id) {
-      return API.request(`/api/games/${id}`, { method: 'DELETE' });
+      return API.request(`/api/games/${id}`, { method: 'DELETE', keepalive: true });
     }
   },
 

@@ -14,7 +14,10 @@ const Router = {
     window.location.hash = path;
   },
 
-  handleRoute() {
+  async handleRoute() {
+    // Send deferred deletes before the next view renders so it reflects them.
+    if (typeof App !== 'undefined' && App.flushPendingDeletes) await App.flushPendingDeletes();
+
     const hash = window.location.hash.slice(1) || '/';
     const path = hash.split('?')[0];
 

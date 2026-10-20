@@ -1,6 +1,7 @@
 const App = {
   async init() {
     this.setupRoutes();
+    window.addEventListener('beforeunload', () => { this.flushPendingDeletes(); });
     await Auth.init();
     Router.init();
   },
@@ -616,7 +617,7 @@ const App = {
                   <td>${game.season_name || 'N/A'}</td>
                   <td class="actions">
                     ${Auth.can('games', 'edit') ? `<button class="btn btn-outline" onclick="App.showGameForm(${game.id})">Edit</button>` : ''}
-                    ${Auth.can('games', 'delete') ? `<button class="btn btn-danger" onclick="App.deleteGame(${game.id})">Delete</button>` : ''}
+                    ${Auth.can('games', 'delete') ? `<button class="btn btn-danger" onclick="App.deleteGame(${game.id}, this)">Delete</button>` : ''}
                   </td>
                 </tr>
               `).join('')}
@@ -841,16 +842,8 @@ const App = {
     }
   },
 
-  async deleteGame(id) {
-    if (!confirm('Are you sure you want to delete this game?')) return;
-
-    try {
-      await API.games.delete(id);
-      this.showToast('Game deleted', 'success');
-      this.renderGames();
-    } catch (err) {
-      this.showToast(err.message, 'error');
-    }
+  deleteGame(id, btn) {
+    this.softDelete({ btn, noun: 'Game', request: () => API.games.delete(id) });
   },
 
   async renderTeams() {
@@ -889,7 +882,7 @@ const App = {
                   <td class="actions">
                     <button class="btn btn-outline" onclick="Router.navigate('/teams/${team.id}')">View</button>
                     ${Auth.can('teams', 'edit') ? `<button class="btn btn-outline" onclick="App.showTeamForm(${team.id})">Edit</button>` : ''}
-                    ${Auth.can('teams', 'delete') ? `<button class="btn btn-danger" onclick="App.deleteTeam(${team.id})">Delete</button>` : ''}
+                    ${Auth.can('teams', 'delete') ? `<button class="btn btn-danger" onclick="App.deleteTeam(${team.id}, this)">Delete</button>` : ''}
                   </td>
                 </tr>
               `).join('')}
@@ -1044,16 +1037,8 @@ const App = {
     });
   },
 
-  async deleteTeam(id) {
-    if (!confirm('Are you sure?')) return;
-
-    try {
-      await API.teams.delete(id);
-      this.showToast('Team deleted', 'success');
-      this.renderTeams();
-    } catch (err) {
-      this.showToast(err.message, 'error');
-    }
+  deleteTeam(id, btn) {
+    this.softDelete({ btn, noun: 'Team', request: () => API.teams.delete(id) });
   },
 
   async renderPlayers() {
@@ -1093,7 +1078,7 @@ const App = {
       }).join(', ') : 'None'}</td>
                   <td class="actions">
                     ${Auth.can('players', 'edit') ? `<button class="btn btn-outline" onclick="App.showPlayerForm(${p.id})">Edit</button>` : ''}
-                    ${Auth.can('players', 'delete') ? `<button class="btn btn-danger" onclick="App.deletePlayer(${p.id})">Delete</button>` : ''}
+                    ${Auth.can('players', 'delete') ? `<button class="btn btn-danger" onclick="App.deletePlayer(${p.id}, this)">Delete</button>` : ''}
                   </td>
                 </tr>
               `).join('')}
@@ -1261,16 +1246,8 @@ const App = {
     });
   },
 
-  async deletePlayer(id) {
-    if (!confirm('Are you sure?')) return;
-
-    try {
-      await API.players.delete(id);
-      this.showToast('Player deleted', 'success');
-      this.renderPlayers();
-    } catch (err) {
-      this.showToast(err.message, 'error');
-    }
+  deletePlayer(id, btn) {
+    this.softDelete({ btn, noun: 'Player', request: () => API.players.delete(id) });
   },
 
   async renderOpponents() {
@@ -1310,7 +1287,7 @@ const App = {
                   <td class="actions">
                     <button class="btn btn-outline" onclick="App.showOpponentForm(${o.id})">Edit</button>
                     ${Auth.isAdmin() ? `
-                      <button class="btn btn-danger" onclick="App.deleteOpponent(${o.id})">Delete</button>
+                      <button class="btn btn-danger" onclick="App.deleteOpponent(${o.id}, this)">Delete</button>
                     ` : ''}
                   </td>
                 </tr>
@@ -1388,16 +1365,8 @@ const App = {
     });
   },
 
-  async deleteOpponent(id) {
-    if (!confirm('Are you sure?')) return;
-
-    try {
-      await API.opponents.delete(id);
-      this.showToast('Opponent deleted', 'success');
-      this.renderOpponents();
-    } catch (err) {
-      this.showToast(err.message, 'error');
-    }
+  deleteOpponent(id, btn) {
+    this.softDelete({ btn, noun: 'Opponent', request: () => API.opponents.delete(id) });
   },
 
   async renderOpponentDetail(id) {
@@ -1491,7 +1460,7 @@ const App = {
                   <td>${s.end_date || 'N/A'}</td>
                   <td class="actions">
                     ${Auth.can('seasons', 'edit') ? `<button class="btn btn-outline" onclick="App.showSeasonForm(${s.id})">Edit</button>` : ''}
-                    ${Auth.can('seasons', 'delete') ? `<button class="btn btn-danger" onclick="App.deleteSeason(${s.id})">Delete</button>` : ''}
+                    ${Auth.can('seasons', 'delete') ? `<button class="btn btn-danger" onclick="App.deleteSeason(${s.id}, this)">Delete</button>` : ''}
                   </td>
                 </tr>
               `).join('')}
@@ -1573,16 +1542,8 @@ const App = {
     });
   },
 
-  async deleteSeason(id) {
-    if (!confirm('Are you sure?')) return;
-
-    try {
-      await API.seasons.delete(id);
-      this.showToast('Season deleted', 'success');
-      this.renderSeasons();
-    } catch (err) {
-      this.showToast(err.message, 'error');
-    }
+  deleteSeason(id, btn) {
+    this.softDelete({ btn, noun: 'Season', request: () => API.seasons.delete(id) });
   },
 
   async renderFamilies() {
@@ -1663,7 +1624,7 @@ const App = {
       }).join(', ') : 'None'}</td>
                   <td class="actions">
                     <button class="btn btn-outline" onclick="App.showCoachForm(${c.id})">Edit</button>
-                    <button class="btn btn-danger" onclick="App.deleteCoach(${c.id})">Delete</button>
+                    <button class="btn btn-danger" onclick="App.deleteCoach(${c.id}, this)">Delete</button>
                   </td>
                 </tr>
               `).join('')}
@@ -1736,16 +1697,8 @@ const App = {
     });
   },
 
-  async deleteCoach(id) {
-    if (!confirm('Are you sure?')) return;
-
-    try {
-      await API.coaches.delete(id);
-      this.showToast('Coach deleted', 'success');
-      this.renderCoaches();
-    } catch (err) {
-      this.showToast(err.message, 'error');
-    }
+  deleteCoach(id, btn) {
+    this.softDelete({ btn, noun: 'Coach', request: () => API.coaches.delete(id) });
   },
 
   async renderCoachDetail(id) {
@@ -2242,7 +2195,7 @@ const App = {
                   <td>${event.location || '—'}</td>
                   <td class="actions">
                     ${Auth.can('events', 'edit') ? `<button class="btn btn-outline" onclick="App.showEventForm(${event.id})">Edit</button>` : ''}
-                    ${Auth.can('events', 'delete') ? `<button class="btn btn-danger" onclick="App.deleteEvent(${event.id})">Delete</button>` : ''}
+                    ${Auth.can('events', 'delete') ? `<button class="btn btn-danger" onclick="App.deleteEvent(${event.id}, this)">Delete</button>` : ''}
                   </td>
                 </tr>
               `).join('')}
@@ -2343,20 +2296,18 @@ const App = {
     });
   },
 
-  async deleteEvent(id) {
-    if (!confirm('Are you sure you want to delete this event?')) return;
-
-    try {
-      await API.events.delete(id);
-      this.showToast('Event deleted', 'success');
-      this.renderEvents();
-      if (window.calendar) {
-        const eventsData = await API.events.getAll();
-        window.calendar.setEvents(eventsData.events);
+  deleteEvent(id, btn) {
+    this.softDelete({
+      btn,
+      noun: 'Event',
+      request: () => API.events.delete(id),
+      after: async () => {
+        if (window.calendar) {
+          const eventsData = await API.events.getAll();
+          window.calendar.setEvents(eventsData.events);
+        }
       }
-    } catch (err) {
-      this.showToast(err.message, 'error');
-    }
+    });
   },
 
   async showEventDetailsModal(eventId) {
@@ -2410,13 +2361,100 @@ const App = {
     }
   },
 
-  showToast(message, type = 'success') {
-    const toast = document.getElementById('toast');
-    toast.textContent = message;
-    toast.className = `toast toast-${type}`;
-    setTimeout(() => {
-      toast.classList.add('hidden');
-    }, 3000);
+  // Toasts stack inside #toast. Returns { dismiss }. Options:
+  //   duration (ms, default 3000), action { label, onClick }, onExpire (runs on timeout only).
+  showToast(message, type = 'success', { duration = 3000, action = null, onExpire = null } = {}) {
+    const stack = document.getElementById('toast');
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+    const msg = document.createElement('span');
+    msg.className = 'toast-msg';
+    msg.textContent = message;
+    el.appendChild(msg);
+
+    const bar = document.createElement('span');
+    bar.className = 'toast-progress';
+    bar.style.animationDuration = `${duration}ms`;
+    el.appendChild(bar);
+
+    let timer = null;
+    const dismiss = () => {
+      clearTimeout(timer);
+      el.remove();
+    };
+
+    if (action) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-action';
+      btn.textContent = action.label;
+      btn.addEventListener('click', () => action.onClick());
+      el.insertBefore(btn, bar);
+    }
+
+    stack.appendChild(el);
+    timer = setTimeout(() => {
+      dismiss();
+      if (onExpire) onExpire();
+    }, duration);
+    return { dismiss, expire: () => { dismiss(); if (onExpire) onExpire(); } };
+  },
+
+  // Deferred delete: hide the row now, send the API call when the Undo toast
+  // expires (or when flushPendingDeletes() runs). Undo => no request at all.
+  pendingDeletes: new Set(),
+
+  softDelete({ btn, noun, request, after }) {
+    const row = btn ? btn.closest('tr') : null;
+    if (row) row.style.display = 'none';
+
+    const entry = { settled: false };
+    const restore = () => {
+      if (row && row.isConnected) row.style.display = '';
+      else this.refreshView();
+    };
+    const settle = () => {
+      if (entry.settled) return false;
+      entry.settled = true;
+      this.pendingDeletes.delete(entry);
+      return true;
+    };
+
+    const commit = async () => {
+      if (!settle()) return;
+      toast.dismiss();
+      try {
+        await request();
+        if (row) row.remove();
+        this.showToast(`${noun} deleted`, 'success');
+        if (after) await after();
+      } catch (err) {
+        restore();
+        this.showToast(err.message, 'error');
+      }
+    };
+    entry.commit = commit;
+
+    const toast = this.showToast(`${noun} deleted`, 'success', {
+      duration: 5000,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          if (!settle()) return;
+          toast.dismiss();
+          restore();
+        }
+      },
+      onExpire: commit
+    });
+    this.pendingDeletes.add(entry);
+  },
+
+  // Send every pending delete now (route change / page unload).
+  flushPendingDeletes() {
+    return Promise.all([...this.pendingDeletes].map(e => e.commit()));
   }
 };
 

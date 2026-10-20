@@ -781,9 +781,10 @@ tr:last-child td {
 }
 
 /* Keep toasts clear of the drawer's action buttons */
-body.drawer-open .toast {
+body.drawer-open .toast-stack {
   top: 24px;
   bottom: auto;
+  flex-direction: column;
 }
 
 @media (max-width: 768px) {
@@ -797,22 +798,85 @@ body.drawer-open .toast {
   .drawer, .drawer-backdrop { transition: none; }
 }
 
-.toast {
+.toast-stack {
   position: fixed;
   bottom: 24px;
   right: 24px;
-  padding: 1rem 1.5rem;
-  border-radius: var(--radius-md);
-  color: var(--on-accent);
   z-index: 2000;
-  animation: slideIn 0.3s ease;
-  box-shadow: var(--shadow-2);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5rem;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
 }
 
-.toast.hidden { display: none; }
-.toast-success { background: var(--accent); box-shadow: var(--glow-accent); }
-.toast-error { background: var(--danger); color: var(--on-danger); box-shadow: var(--glow-danger); }
-.toast-warning { background: var(--accent-2); color: var(--on-accent-2); box-shadow: var(--glow-accent-2); }
+.toast {
+  --toast-color: var(--accent);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface-glass);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--toast-color);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  box-shadow: var(--shadow-2);
+  animation: slideIn 0.3s ease;
+  pointer-events: auto;
+}
+
+.toast-success { --toast-color: var(--accent); }
+.toast-error { --toast-color: var(--danger); }
+.toast-warning { --toast-color: var(--accent-2); }
+
+.toast-msg { flex: 1; }
+
+.toast-action {
+  background: none;
+  border: 1px solid var(--toast-color);
+  border-radius: var(--radius-md);
+  color: var(--toast-color);
+  font: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+}
+.toast-action:hover, .toast-action:focus-visible { background: var(--toast-color); color: var(--bg); }
+
+.toast-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--toast-color);
+  transform-origin: left;
+  animation: toastProgress linear forwards;
+}
+
+@keyframes toastProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* Above the mobile tab bar */
+@media (max-width: 768px) {
+  body.has-mobile-nav .toast-stack {
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}
 
 @keyframes slideIn {
   from { transform: translateX(100%); opacity: 0; }
@@ -1591,7 +1655,7 @@ select option {
   #bgCanvas,
   .modal,
   .drawer-root,
-  .toast,
+  .toast-stack,
   .filter-bar,
   .btn,
   .search-box,
