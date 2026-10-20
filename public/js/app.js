@@ -1639,22 +1639,33 @@ const App = {
 
   async showCoachForm(editId = null) {
     let coach = null;
-    const [coachesData, teamsData] = await Promise.all([
-      API.coaches.getAll(),
-      API.teams.getAll()
-    ]);
-
+    let candidates = [];
     if (editId) {
+      const coachesData = await API.coaches.getAll();
       coach = coachesData.coaches.find(c => c.id == editId);
+    } else {
+      try {
+        candidates = (await API.coaches.candidates()).candidates;
+      } catch (err) {
+        this.showToast(err.message, 'error');
+        return;
+      }
     }
+    const isAdmin = Auth.isAdmin();
 
     Drawer.open(editId ? 'Edit Coach' : 'New Coach', `
       <form id="coachForm">
-        <input type="hidden" name="id" value="${editId || ''}">
         ${!editId ? `
           <div class="form-group">
-            <label>User ID *</label>
-            <input type="number" name="user_id" required>
+            <label>Person *</label>
+            <select name="user_id" ${isAdmin ? '' : 'required'}>
+              <option value="">${isAdmin ? '+ New person (create login)' : 'Select a person...'}</option>
+              ${candidates.map(u => `
+                <option value="${u.id}" data-name="${escapeHtml(u.name)}" data-phone="${escapeHtml(u.phone)}">
+                  ${escapeHtml(u.name)}${u.family_name ? ` — ${escapeHtml(u.family_name)} family` : ''} (${escapeHtml(u.email)})
+                </option>
+              `).join('')}
+            </select>
           </div>
         ` : ''}
         <div class="form-group">
@@ -1665,6 +1676,18 @@ const App = {
           <label>Phone</label>
           <input type="tel" name="phone" value="${escapeHtml(coach?.phone)}">
         </div>
+        ${!editId && isAdmin ? `
+          <div id="coachNewAccount">
+            <div class="form-group">
+              <label>Email *</label>
+              <input type="email" name="email" autocomplete="off" required>
+            </div>
+            <div class="form-group">
+              <label>Temporary password *</label>
+              <input type="password" name="password" autocomplete="new-password" required>
+            </div>
+          </div>
+        ` : ''}
         <div class="drawer-actions">
           <button type="submit" class="btn btn-primary">${editId ? 'Update' : 'Create'}</button>
           <button type="button" class="btn btn-outline" onclick="Drawer.close()">Cancel</button>
@@ -1672,14 +1695,43 @@ const App = {
       </form>
     `);
 
-    document.getElementById('coachForm').addEventListener('submit', async (e) => {
+    const form = document.getElementById('coachForm');
+    const select = form.elements.user_id;
+    const newAccount = document.getElementById('coachNewAccount');
+    if (select) {
+      // Picking an existing person prefills name/phone and hides the new-account fields.
+      const sync = () => {
+        const opt = select.selectedOptions[0];
+        const existing = !!select.value;
+        if (existing) {
+          form.elements.name.value = opt.dataset.name;
+          form.elements.phone.value = opt.dataset.phone;
+        }
+        if (newAccount) {
+          newAccount.style.display = existing ? 'none' : '';
+          newAccount.querySelectorAll('input').forEach(i => { i.required = !existing; i.disabled = existing; });
+        }
+      };
+      select.addEventListener('change', sync);
+      sync();
+    }
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const formData = new FormData(e.target);
+      const formData = new FormData(form);
       const data = {
         name: formData.get('name'),
-        phone: formData.get('phone'),
-        user_id: editId ? undefined : parseInt(formData.get('user_id'))
+        phone: formData.get('phone')
       };
+      if (!editId) {
+        const uid = parseInt(formData.get('user_id'));
+        if (uid) {
+          data.user_id = uid;
+        } else {
+          data.email = formData.get('email');
+          data.password = formData.get('password');
+        }
+      }
 
       try {
         if (editId) {

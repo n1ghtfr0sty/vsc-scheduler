@@ -1,4 +1,5 @@
 const express = require('express');
+const bcrypt = require('bcrypt');
 const db = require('../db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
 
@@ -20,6 +21,26 @@ router.get('/', requirePermission('coaches', 'view'), (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch coaches' });
+  }
+});
+
+// Existing accounts that can be made coaches: any non-pending user who is not
+// already a coach, annotated with their family (family adults are users).
+router.get('/candidates', requirePermission('coaches', 'create'), (req, res) => {
+  try {
+    const candidates = db.prepare(`
+      SELECT u.id, u.name, u.email, u.phone, f.name AS family_name
+      FROM users u
+      LEFT JOIN families f ON f.user_id = u.id
+      WHERE u.role != 'pending'
+        AND u.id NOT IN (SELECT user_id FROM coaches)
+      GROUP BY u.id
+      ORDER BY u.name
+    `).all();
+    res.json({ candidates });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch candidates' });
   }
 });
 
@@ -47,26 +68,52 @@ router.get('/:id', requirePermission('coaches', 'view'), (req, res) => {
   }
 });
 
-router.post('/', requirePermission('coaches', 'create'), (req, res) => {
+// Create a coach from an existing user (`user_id`), or - admin only - from a new
+// login account (`email` + `password`).
+router.post('/', requirePermission('coaches', 'create'), async (req, res) => {
   try {
-    const { user_id, name, phone } = req.body;
+    const { user_id, email, password } = req.body;
+    let { name, phone } = req.body;
+    let userId = user_id;
 
-    if (!user_id || !name) {
-      return res.status(400).json({ error: 'User ID and name are required' });
+    if (userId) {
+      const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      if (user.role === 'pending') {
+        return res.status(400).json({ error: 'Approve this user before making them a coach' });
+      }
+      if (db.prepare('SELECT id FROM coaches WHERE user_id = ?').get(userId)) {
+        return res.status(400).json({ error: 'This user is already a coach' });
+      }
+      name = (name || '').trim() || user.name;
+      phone = phone || user.phone;
+    } else {
+      if (req.session.userRole !== 'admin') {
+        return res.status(403).json({ error: 'Only admins can create new accounts; select an existing user' });
+      }
+      if (!name || !email || !password) {
+        return res.status(400).json({ error: 'Name, email, and password are required' });
+      }
+      const emailLower = email.toLowerCase();
+      if (db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(emailLower)) {
+        return res.status(400).json({ error: 'Email already registered' });
+      }
+      const passwordHash = await bcrypt.hash(password, 10);
+      userId = db.prepare(
+        'INSERT INTO users (email, password_hash, role, name, phone) VALUES (?, ?, ?, ?, ?)'
+      ).run(emailLower, passwordHash, 'coach', name, phone || null).lastInsertRowid;
     }
 
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(user_id);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    db.prepare('UPDATE users SET role = ? WHERE id = ?').run('coach', user_id);
+    // Never demote an admin who is also coaching.
+    db.prepare("UPDATE users SET role = 'coach' WHERE id = ? AND role = 'family'").run(userId);
 
     const result = db.prepare(
       'INSERT INTO coaches (user_id, name, phone) VALUES (?, ?, ?)'
-    ).run(user_id, name, phone || null);
+    ).run(userId, name, phone || null);
 
-    res.json({ coach: { id: result.lastInsertRowid, user_id, name, phone } });
+    res.json({ coach: { id: result.lastInsertRowid, user_id: userId, name, phone: phone || null } });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to create coach' });
@@ -104,7 +151,7 @@ router.delete('/:id', requirePermission('coaches', 'delete'), (req, res) => {
     const coach = db.prepare('SELECT * FROM coaches WHERE id = ?').get(id);
 
     if (coach) {
-      db.prepare('UPDATE users SET role = ? WHERE id = ?').run('family', coach.user_id);
+      db.prepare("UPDATE users SET role = 'family' WHERE id = ? AND role = 'coach'").run(coach.user_id);
     }
 
     db.prepare('DELETE FROM coaches WHERE id = ?').run(id);

@@ -168,6 +168,9 @@ const API = {
     async getAll() {
       return API.request('/api/coaches');
     },
+    async candidates() {
+      return API.request('/api/coaches/candidates');
+    },
     async create(data) {
       return API.request('/api/coaches', {
         method: 'POST',
