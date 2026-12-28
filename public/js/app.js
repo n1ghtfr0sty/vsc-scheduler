@@ -15,6 +15,7 @@ const App = {
     Router.route('/register', view(() => this.renderRegister()));
     Router.route('/pending', view(() => this.renderPending()));
     Router.route('/dashboard', view(() => this.renderDashboard()));
+    Router.route('/my-schedule', view(() => this.renderMySchedule()));
     Router.route('/schedule', view(() => this.renderSchedule()));
     Router.route('/games', view(() => this.renderGames()));
     // Drawer deep links: open over the current page (or the dashboard if none)
@@ -297,6 +298,7 @@ const App = {
           <h1>${e(greeting)}, ${e(userName)}</h1>
           <div class="quick-actions">
             ${canCreate ? `<button class="btn btn-primary" onclick="App.showGameForm()">Schedule New Game</button>` : ''}
+            ${isCoach ? `<button class="btn btn-outline" onclick="Router.navigate('/my-schedule')">My Schedule</button>` : ''}
             <button class="btn btn-secondary" onclick="Router.navigate('/schedule')">View Schedule</button>
           </div>
         </div>
@@ -464,7 +466,7 @@ const App = {
           <button class="btn btn-outline" onclick="window.print()">Print Schedule</button>
         </div>
         <div id="scheduleList">
-          ${this.renderScheduleList(filteredGames, filteredEvents, params)}
+          ${this.renderScheduleList(filteredGames, filteredEvents)}
         </div>
       `;
     } catch (err) {
@@ -502,11 +504,12 @@ const App = {
     `).join('');
   },
 
-  renderScheduleList(games, events, params) {
+  renderScheduleList(games, events) {
+    const e = this.escapeHtml;
     // Collect all date keys
     const dates = new Set();
     games.forEach(g => dates.add(g.game_date));
-    events.forEach(e => dates.add(e.event_date));
+    events.forEach(event => dates.add(event.event_date));
 
     if (dates.size === 0) {
       return '<p class="empty-state">No games or events scheduled</p>';
@@ -515,38 +518,46 @@ const App = {
     return Array.from(dates)
       .sort()
       .map(date => {
-        const dayGames = (params && params.season_id || params && params.team_id)
-          ? games.filter(g => g.game_date === date)
-          : games.filter(g => g.game_date === date);
-        const dayEvents = events.filter(e => e.event_date === date);
+        const dayGames = games.filter(game => game.game_date === date);
+        const dayEvents = events.filter(event => event.event_date === date);
 
         if (dayGames.length === 0 && dayEvents.length === 0) return '';
 
-        let html = `<div class="card"><h3>${date}</h3>`;
+        let html = `<div class="card"><h3>${e(date)}</h3>`;
 
         // Games
         if (dayGames.length > 0) {
-          html += dayGames.map(game => `
+          html += dayGames.map(game => {
+            const locationLink = game.location
+              ? `<a href="https://maps.google.com/?q=${encodeURIComponent(game.location)}" target="_blank" rel="noopener" class="link">${e(game.location)}</a>`
+              : 'TBD';
+            return `
             <div class="game-card">
-              <div class="game-date">${game.start_time} - ${game.end_time}</div>
-              <div class="game-teams"><a href="#/teams/${game.team_id}" class="link">${game.team_name}</a> vs <a href="#/opponents/${game.opponent_id}" class="link">${game.opponent_name}</a></div>
-              <div class="game-location">${game.location ? `<a href="https://maps.google.com/?q=${encodeURIComponent(game.location)}" target="_blank" class="link">${game.location}</a>` : 'TBD'}</div>
-              ${game.notes ? `<div class="game-notes">${game.notes}</div>` : ''}
-              ${game.season_name ? `<div class="game-date">${game.season_name}</div>` : ''}
+              <div class="game-date">${e(game.start_time)} - ${e(game.end_time)}</div>
+              <div class="game-teams"><a href="#/teams/${Number(game.team_id)}" class="link">${e(game.team_name)}</a> vs <a href="#/opponents/${Number(game.opponent_id)}" class="link">${e(game.opponent_name)}</a></div>
+              <div class="game-location">${locationLink}</div>
+              ${game.notes ? `<div class="game-notes">${e(game.notes)}</div>` : ''}
+              ${game.season_name ? `<div class="game-date">${e(game.season_name)}</div>` : ''}
             </div>
-          `).join('');
+          `;
+          }).join('');
         }
 
         // Events
         if (dayEvents.length > 0) {
-          html += dayEvents.map(event => `
+          html += dayEvents.map(event => {
+            const eventType = ['tournament', 'party', 'meeting', 'practice', 'other'].includes(event.event_type)
+              ? event.event_type
+              : 'other';
+            return `
             <div class="game-card" style="border-left-color: ${this._eventColor(event.event_type)};">
-              <div class="game-date">${event.start_time || 'All Day'} — ${event.end_time || '—'}</div>
-              <div class="game-teams">${event.name}</div>
-              <div class="game-location" style="color: var(--text-dim);">${event.location || 'TBD'} — <span class="event-type-badge event-type-${event.event_type}">${event.event_type}</span></div>
-              ${event.description ? `<div class="game-notes">${event.description}</div>` : ''}
+              <div class="game-date">${e(event.start_time || 'All Day')} — ${e(event.end_time || '—')}</div>
+              <div class="game-teams">${e(event.name)}</div>
+              <div class="game-location" style="color: var(--text-dim);">${e(event.location || 'TBD')} — <span class="event-type-badge event-type-${eventType}">${e(eventType)}</span></div>
+              ${event.description ? `<div class="game-notes">${e(event.description)}</div>` : ''}
             </div>
-          `).join('');
+          `;
+          }).join('');
         }
 
         html += '</div>';
@@ -631,7 +642,7 @@ const App = {
     }
   },
 
-  async showGameForm(editId = null, prefillDate = null, { onClose = null } = {}) {
+  async showGameForm(editId = null, prefillDate = null, { onClose = null, prefill = null } = {}) {
     if (!Auth.requireAuth()) return;
     if (!Auth.can('games', editId ? 'edit' : 'create')) {
       this.showToast('You do not have permission to ' + (editId ? 'edit' : 'create') + ' games', 'error');
@@ -659,7 +670,7 @@ const App = {
       const defaultDuration = parseInt(settingsData.settings.default_game_duration) || 90;
       window._defaultGameDuration = defaultDuration;
       window._homeLocation = settingsData.settings.home_location || 'Evergreen';
-      const gameDate = game?.game_date || prefillDate || '';
+      const gameDate = game?.game_date || prefill?.game_date || prefillDate || '';
       // Defaults for new games: pre-pick a select when there is only one choice
       const soleTeamId = !game && teamsData.teams.length === 1 ? teamsData.teams[0].id : null;
       const soleSeasonId = !game && seasonsData.seasons.length === 1 ? seasonsData.seasons[0].id : null;
@@ -707,11 +718,11 @@ const App = {
           </div>
           <div class="form-group">
             <label>Start Time *</label>
-            <input type="time" name="start_time" value="${escapeHtml(game?.start_time)}" required>
+            <input type="time" name="start_time" value="${escapeHtml(game?.start_time || prefill?.start_time)}" required>
           </div>
           <div class="form-group">
             <label>End Time *</label>
-            <input type="time" name="end_time" value="${escapeHtml(game?.end_time)}" required>
+            <input type="time" name="end_time" value="${escapeHtml(game?.end_time || prefill?.end_time)}" required>
           </div>
           <div class="form-group">
             <label>Notes</label>
@@ -1788,6 +1799,122 @@ const App = {
       `;
     } catch (err) {
       main.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
+    }
+  },
+
+  useScheduleSuggestion(index) {
+    const suggestion = this._scheduleSuggestions?.[index];
+    if (!suggestion) return;
+    this.showGameForm(null, null, { prefill: suggestion });
+  },
+
+  async renderMySchedule() {
+    if (!Auth.requireAuth()) return;
+    if (!Auth.isCoach()) {
+      Router.navigate('/dashboard');
+      return;
+    }
+
+    const main = document.getElementById('main');
+    main.innerHTML = '<div class="loading">Loading...</div>';
+
+    try {
+      const data = await API.coachSchedule.get();
+      const { games = [], events = [], preferences = null, suggestions = [] } = data;
+      const e = this.escapeHtml;
+      const today = this.localDateString(new Date());
+      const upcomingGames = games.filter(game => game.game_date >= today);
+      const upcomingEvents = events.filter(event => event.event_date >= today);
+      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const selectedDays = new Set(preferences?.preferred_days || []);
+      const startTime = preferences?.preferred_start_time || '18:00';
+      const endTime = preferences?.preferred_end_time || '19:30';
+      const location = preferences?.preferred_location || '';
+      this._scheduleSuggestions = suggestions;
+
+      main.innerHTML = `
+        <div class="header-actions">
+          <h1>My Schedule</h1>
+          <div class="quick-actions">
+            <button class="btn btn-outline" onclick="App.refreshView()">Refresh</button>
+          </div>
+        </div>
+        <div class="coach-schedule-layout">
+          <form id="coachPreferencesForm" class="card">
+            <h2>Preferred options</h2>
+            <p class="muted">Save your preferred days and time window to get open-slot suggestions.</p>
+            <fieldset class="preference-days">
+              <legend>Preferred days</legend>
+              ${dayNames.map((day, index) => `
+                <label class="preference-day">
+                  <input type="checkbox" name="preferred_days" value="${index}" ${selectedDays.has(index) ? 'checked' : ''}>
+                  <span>${day}</span>
+                </label>
+              `).join('')}
+            </fieldset>
+            <div class="preference-time-grid">
+              <div class="form-group">
+                <label for="preferredStartTime">Preferred start</label>
+                <input id="preferredStartTime" name="preferred_start_time" type="time" value="${e(startTime)}">
+              </div>
+              <div class="form-group">
+                <label for="preferredEndTime">Preferred end</label>
+                <input id="preferredEndTime" name="preferred_end_time" type="time" value="${e(endTime)}">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="preferredLocation">Preferred location (optional)</label>
+              <input id="preferredLocation" name="preferred_location" type="text" maxlength="255" value="${e(location)}" placeholder="e.g. Evergreen">
+            </div>
+            <button type="submit" class="btn btn-primary">Save preferences</button>
+          </form>
+          <div class="card">
+            <h2>Suggested slots</h2>
+            <p class="muted">Open dates matching your preferences.</p>
+            ${suggestions.length ? `
+              <div class="suggestion-list">
+                ${suggestions.map((suggestion, index) => `
+                  <div class="suggestion-item">
+                    <div class="game-date">${e(suggestion.game_date)} · ${e(suggestion.start_time)}–${e(suggestion.end_time)}</div>
+                    <div>${e(suggestion.location)}</div>
+                    <div class="suggestion-reason">${e(suggestion.reason)}</div>
+                    ${Auth.can('games', 'create') ? `<button type="button" class="btn btn-outline" onclick="App.useScheduleSuggestion(${index})">Use this slot</button>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<p class="empty-state">${selectedDays.size ? 'No open slots match your preferences in the next eight weeks.' : 'Choose at least one preferred day to see suggestions.'}</p>`}
+          </div>
+        </div>
+        <div class="card">
+          <h2>Upcoming games and events</h2>
+          <div id="coachScheduleList">
+            ${this.renderScheduleList(upcomingGames, upcomingEvents)}
+          </div>
+        </div>
+      `;
+
+      const form = document.getElementById('coachPreferencesForm');
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submitButton = form.querySelector('button[type="submit"]');
+        const formData = new FormData(form);
+        submitButton.disabled = true;
+        try {
+          await API.coachSchedule.updatePreferences({
+            preferred_days: formData.getAll('preferred_days').map(Number),
+            preferred_start_time: formData.get('preferred_start_time'),
+            preferred_end_time: formData.get('preferred_end_time'),
+            preferred_location: formData.get('preferred_location')
+          });
+          this.showToast('Preferences saved', 'success');
+          await this.renderMySchedule();
+        } catch (err) {
+          this.showToast(err.message, 'error');
+          submitButton.disabled = false;
+        }
+      });
+    } catch (err) {
+      main.innerHTML = `<div class="alert alert-danger">${this.escapeHtml(err.message)}</div>`;
     }
   },
 

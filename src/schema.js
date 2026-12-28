@@ -55,6 +55,16 @@ async function main() {
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS coach_preferences (
+      user_id INTEGER PRIMARY KEY,
+      preferred_days TEXT NOT NULL DEFAULT '[]',
+      preferred_start_time TEXT,
+      preferred_end_time TEXT,
+      preferred_location TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS team_coaches (
       coach_id INTEGER NOT NULL,
       team_id INTEGER NOT NULL,

@@ -1640,6 +1640,70 @@ select option {
   }
 }
 
+.coach-schedule-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.preference-days {
+  border: 0;
+  margin-bottom: var(--space-4);
+}
+
+.preference-days legend {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  margin-bottom: var(--space-2);
+  text-transform: uppercase;
+}
+
+.preference-day {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  gap: var(--space-2);
+  margin: 0 var(--space-3) var(--space-2) 0;
+}
+
+.preference-time-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.suggestion-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.suggestion-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.suggestion-item .btn {
+  margin-top: var(--space-3);
+}
+
+.suggestion-reason,
+.muted {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+@media (max-width: 768px) {
+  .coach-schedule-layout,
+  .preference-time-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media print {
   * {
     -webkit-print-color-adjust: exact !important;

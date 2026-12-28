@@ -80,7 +80,9 @@ const MobileNav = {
       </div>
       <nav class="mobile-tabbar" aria-label="Primary">
         <a href="#/dashboard" data-nav="/dashboard">Dashboard</a>
-        <a href="#/schedule" data-nav="/schedule">Schedule</a>
+        ${Auth.isCoach()
+          ? '<a href="#/my-schedule" data-nav="/my-schedule">My Schedule</a>'
+          : '<a href="#/schedule" data-nav="/schedule">Schedule</a>'}
         ${Auth.can('games', 'view') ? '<a href="#/games" data-nav="/games">Games</a>' : ''}
         <button type="button" data-mobile-action="more" aria-haspopup="true">More</button>
       </nav>

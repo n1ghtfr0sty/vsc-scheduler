@@ -4,6 +4,7 @@
 // `resource: null` = visible to any non-pending logged-in user.
 const NAV_LINKS = [
   { label: 'Dashboard', path: '/',          resource: null,        primary: true },
+  { label: 'My Schedule', path: '/my-schedule', resource: null,   primary: true, coachOnly: true },
   { label: 'Schedule',  path: '/schedule',  resource: null,        primary: true },
   { label: 'Games',     path: '/games',     resource: 'games',     primary: true },
   { label: 'Teams',     path: '/teams',     resource: 'teams' },
@@ -90,6 +91,7 @@ const Auth = {
   visibleNavLinks() {
     if (!this.currentUser || this.isPending()) return [];
     return NAV_LINKS.filter(l => {
+      if (l.coachOnly && !this.isCoach()) return false;
       if (l.adminOnly) return this.isAdmin();
       if (!l.resource) return true;
       return this.can(l.resource, 'view');

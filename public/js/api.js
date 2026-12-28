@@ -197,6 +197,18 @@ const API = {
     }
   },
 
+  coachSchedule: {
+    async get() {
+      return API.request('/api/coach-schedule');
+    },
+    async updatePreferences(data) {
+      return API.request('/api/coach-schedule/preferences', {
+        method: 'PUT',
+        body: JSON.stringify(data)
+      });
+    }
+  },
+
   opponents: {
     async getAll() {
       return API.request('/api/opponents');

@@ -21,6 +21,18 @@ async function ensureDb() {
   // ON DELETE CASCADE rules declared in schema.js never fire and deletes
   // leave orphaned child rows (families, players, permissions, ...).
   db.pragma('foreign_keys = ON');
+  // Additive migration for existing databases; schema.js and seed.js cover fresh installs.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS coach_preferences (
+      user_id INTEGER PRIMARY KEY,
+      preferred_days TEXT NOT NULL DEFAULT '[]',
+      preferred_start_time TEXT,
+      preferred_end_time TEXT,
+      preferred_location TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+  `);
   return db;
 }
 
